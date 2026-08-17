@@ -1,0 +1,176 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  avatars   Avatar[]
+  voices    VoiceProfile[]
+  lessons   Lesson[]
+}
+
+model Avatar {
+  id             String   @id @default(uuid())
+  name           String
+  imageUrl       String?
+  heygenAvatarId String?  // ID from HeyGen if successfully created
+  status         String   @default("processing") // processing, ready, failed
+  provider       String   @default("heygen")
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  lessons        Lesson[]
+}
+
+model VoiceProfile {
+  id            String   @id @default(uuid())
+  name          String
+  provider      String   @default("heygen")
+  heygenVoiceId String?
+  status        String   @default("ready")
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  lessons       Lesson[]
+}
+
+model Document {
+  id        String   @id @default(uuid())
+  fileName  String
+  fileType  String
+  size      Int
+  url       String
+  content   String?  // Extracted text content
+  topics    String?  // JSON string of topics
+  status    String   @default("processing")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lessons   Lesson[]
+}
+
+model Lesson {
+  id         String   @id @default(uuid())
+  title      String
+  documentId String?
+  document   Document? @relation(fields: [documentId], references: [id])
+  avatarId   String?
+  avatar     Avatar?   @relation(fields: [avatarId], references: [id])
+  voiceId    String?
+  voice      VoiceProfile? @relation(fields: [voiceId], references: [id])
+  userId     String?
+  user       User?     @relation(fields: [userId], references: [id])
+  
+  style      String   @default("detailed")
+  difficulty String   @default("intermediate")
+  language   String   @default("English")
+  
+  status     String   @default("draft") // draft, generating, ready
+  
+  sections   LessonSection[]
+  videos     GeneratedVideo[]
+  chatMsgs   ChatMessage[]
+  quizzes    Quiz[]
+  jobs       Job[]
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model LessonSection {
+  id         String   @id @default(uuid())
+  lessonId   String
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title      String
+  orderIndex Int
+  concepts   String?  // JSON string
+  estimatedMinutes Int @default(5)
+  segments   ScriptSegment[]
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model ScriptSegment {
+  id               String   @id @default(uuid())
+  sectionId        String
+  section          LessonSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  orderIndex       Int
+  text             String
+  purpose          String?
+  estimatedDurationSeconds Int @default(10)
+  
+  scenes           WhiteboardScene[]
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model WhiteboardScene {
+  id              String   @id @default(uuid())
+  segmentId       String
+  segment         ScriptSegment @relation(fields: [segmentId], references: [id], onDelete: Cascade)
+  startTime       Int      @default(0)
+  endTime         Int      @default(10)
+  elements        String   // JSON string representing elements array
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model GeneratedVideo {
+  id            String   @id @default(uuid())
+  lessonId      String
+  lesson        Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  heygenJobId   String?
+  videoUrl      String?
+  status        String   @default("queued") // queued, processing, completed, failed
+  error         String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ChatMessage {
+  id        String   @id @default(uuid())
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  role      String   // user or assistant
+  text      String
+  
+  createdAt DateTime @default(now())
+}
+
+model Quiz {
+  id         String   @id @default(uuid())
+  lessonId   String
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  questions  String   // JSON string of questions array
+  
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Job {
+  id            String   @id @default(uuid())
+  type          String   // e.g. "heygen_video", "document_parse"
+  status        String   @default("queued")
+  providerJobId String?
+  result        String?  // JSON string
+  error         String?
+  lessonId      String?
+  lesson        Lesson?  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
